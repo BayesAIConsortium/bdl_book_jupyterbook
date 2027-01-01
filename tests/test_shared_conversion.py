@@ -206,6 +206,41 @@ $x \gets 1$ \tcp*[r]{Compute value}
     assert r"\tcp" not in converted
 
 
+def test_algorithm2e_display_math_continues_nested_step() -> None:
+    source = r"""
+\caption{Example}
+\SetAlgoLined
+\KwIn{Initial value $x$}
+\KwResult{Updated value $x$}
+\For{each iteration}{
+  Update the value \tcc*{Use unit increments}
+  \[
+    x \gets x+1
+  \]
+  Check convergence\;
+}
+\Return the value $x$\;
+"""
+    assert algorithm_to_myst(source) == "\n".join([
+        ":::{prf:algorithm} Example",
+        "",
+        "- **Input:** Initial value {math}`x`",
+        "- **Result:** Updated value {math}`x`",
+        "1. **For** each iteration:",
+        "    1. Update the value — *Note:* Use unit increments",
+        "",
+        "       ```{math}",
+        "       :enumerated: false",
+        "",
+        r"       x \gets x+1",
+        "       ```",
+        "",
+        "    1. Check convergence",
+        "1. **Return** the value {math}`x`",
+        ":::",
+    ])
+
+
 def test_algorithm2e_multiline_inline_math_is_one_step() -> None:
     source = r"""
 \caption{SMC}

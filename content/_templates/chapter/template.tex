@@ -11,11 +11,13 @@
 % MyST 1.10 does not export proof:algorithm. In the PDF-only source copy it
 % uses the supported axiom container; retain its Algorithm name and counter.
 \ifcsname axiom\endcsname
+\usepackage{needspace}
 \newtheoremstyle{bdlalgorithmbreak}
   {\topsep}{\topsep}{\itshape}{}{\bfseries}{.}{\newline}{}
 \theoremstyle{bdlalgorithmbreak}
 \newtheorem{bdlalgorithm}{Algorithm}
 \renewenvironment{axiom}[1][]{%
+  \par\Needspace{4\baselineskip}%
   \if\relax\detokenize{#1}\relax
     \begin{bdlalgorithm}%
   \else

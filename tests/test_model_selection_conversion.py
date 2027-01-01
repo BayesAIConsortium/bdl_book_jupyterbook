@@ -37,6 +37,12 @@ def test_simple_expectations_retain_existing_output() -> None:
     )
 
 
+def test_expectation_accepts_whitespace_between_optional_arguments() -> None:
+    assert normalize_expectation("\\E [x]\n  [f(x)] + \\E next") == (
+        r"\mathbb{E}_{x}\left[f(x)\right] + \mathbb{E} next"
+    )
+
+
 def test_unclosed_expectation_fails_instead_of_losing_math() -> None:
     with pytest.raises(ValueError, match="Unclosed optional argument"):
         normalize_expectation(r"\E[x][f(x)")

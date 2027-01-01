@@ -300,6 +300,7 @@ def _parse_expectation_argument(text: str, start: int) -> tuple[str, int]:
 
 def normalize_expectation(text: str) -> str:
     r"""Expand ``\E``, preserving both arguments of nested expectations."""
+    optional_argument = re.compile(r"[ \t]*(?:\n[ \t]*)?\[")
     pieces: list[str] = []
     pos = 0
     for match in re.finditer(r"\\E\b", text):
@@ -308,8 +309,11 @@ def normalize_expectation(text: str) -> str:
         pieces.append(text[pos:match.start()])
         cursor = match.end()
         arguments: list[str] = []
-        while cursor < len(text) and text[cursor] == "[" and len(arguments) < 2:
-            argument, cursor = _parse_expectation_argument(text, cursor)
+        for _ in range(2):
+            opening = optional_argument.match(text, cursor)
+            if opening is None:
+                break
+            argument, cursor = _parse_expectation_argument(text, opening.end() - 1)
             arguments.append(normalize_expectation(argument))
         if len(arguments) == 2:
             first, second = arguments

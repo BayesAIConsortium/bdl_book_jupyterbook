@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from textwrap import dedent, indent as indent_text
 
 from latex_normalize import normalize_notation, strip_tex_comments
 from text_normalize import normalize_tex_text_accents
@@ -20,6 +21,8 @@ PROOF_KINDS = (
     "assumption",
     "proof",
 )
+ALGORITHM_COMMENT = re.compile(r"\\(?:tcp|tcc)(?![A-Za-z])")
+ALGORITHM_RETURN = re.compile(r"\\(?:KwRet|Return)(?![A-Za-z])")
 
 
 @dataclass(frozen=True)
@@ -96,8 +99,7 @@ def extract_references(text: str) -> tuple[str, list[ExtractedStructure]]:
     return text, structures
 
 
-def _parse_algorithm_comment(text: str, pos: int) -> tuple[str, int]:
-    cursor = pos + len(r"\tcp")
+def _parse_algorithm_comment(text: str, cursor: int) -> tuple[str, int]:
     if cursor < len(text) and text[cursor] == "*":
         cursor += 1
     while cursor < len(text) and text[cursor].isspace():
@@ -105,7 +107,7 @@ def _parse_algorithm_comment(text: str, pos: int) -> tuple[str, int]:
     if cursor < len(text) and text[cursor] == "[":
         option_end = text.find("]", cursor + 1)
         if option_end < 0:
-            raise ValueError("Unclosed optional argument for \\tcp")
+            raise ValueError("Unclosed optional argument for algorithm comment")
         cursor = option_end + 1
     comment, cursor = parse_braced(text, cursor)
     return comment, cursor
@@ -115,12 +117,12 @@ def _replace_inline_algorithm_comments(text: str) -> str:
     pieces: list[str] = []
     pos = 0
     while True:
-        comment_pos = text.find(r"\tcp", pos)
-        if comment_pos < 0:
+        match = ALGORITHM_COMMENT.search(text, pos)
+        if match is None:
             pieces.append(text[pos:])
             break
-        pieces.append(text[pos:comment_pos])
-        comment, end = _parse_algorithm_comment(text, comment_pos)
+        pieces.append(text[pos:match.start()])
+        comment, end = _parse_algorithm_comment(text, match.end())
         pieces.append(f" — *Note:* {comment}")
         pos = end
     return "".join(pieces)
@@ -184,15 +186,30 @@ def _algorithm_sequence(text: str, indent: int = 0) -> list[str]:
                 next_pos = end
             else:
                 next_pos = end + 2
-            math = normalize_notation(text[pos + 2 : end]).strip()
-            lines.extend([f"{prefix}$$", math, f"{prefix}$$"])
+            math = normalize_notation(dedent(text[pos + 2 : end])).strip()
+            # A display following a numbered step continues that list item.
+            math_prefix = prefix
+            if lines and lines[-1].startswith(f"{prefix}1. "):
+                math_prefix += "   "
+            lines.extend([
+                "",
+                f"{math_prefix}```{{math}}",
+                f"{math_prefix}:enumerated: false",
+                "",
+                indent_text(math, math_prefix),
+                f"{math_prefix}```",
+                "",
+            ])
             pos = next_pos
             if text.startswith(r"\;", pos):
                 pos += 2
             continue
 
         matched = False
-        for command, label in ((r"\Input", "Inputs"), (r"\Output", "Output")):
+        for command, label in (
+            (r"\Input", "Inputs"), (r"\Output", "Output"),
+            (r"\KwIn", "Input"), (r"\KwResult", "Result"),
+        ):
             if text.startswith(command, pos):
                 arg, pos = parse_braced(text, pos + len(command))
                 lines.append(f"{prefix}- **{label}:** {_clean_algorithm_fragment(arg)}")
@@ -201,17 +218,20 @@ def _algorithm_sequence(text: str, indent: int = 0) -> list[str]:
         if matched:
             continue
 
-        for command in (r"\KwRet", r"\Return"):
-            if text.startswith(command, pos):
-                arg, pos = parse_braced(text, pos + len(command))
-                lines.append(f"{prefix}1. **Return** {_clean_algorithm_fragment(arg)}")
-                matched = True
-                break
-        if matched:
+        return_command = ALGORITHM_RETURN.match(text, pos)
+        if return_command:
+            start = return_command.end()
+            if text[start:].lstrip().startswith("{"):
+                arg, pos = parse_braced(text, start)
+            else:
+                pos = _find_algorithm_statement_end(text, start)
+                arg = text[start:pos]
+            lines.append(f"{prefix}1. **Return** {_clean_algorithm_fragment(arg)}")
             continue
 
-        if text.startswith(r"\tcp", pos):
-            arg, pos = _parse_algorithm_comment(text, pos)
+        comment_command = ALGORITHM_COMMENT.match(text, pos)
+        if comment_command:
+            arg, pos = _parse_algorithm_comment(text, comment_command.end())
             lines.append(f"{prefix}*Note:* {_clean_algorithm_fragment(arg)}")
             continue
 
@@ -293,6 +313,7 @@ def algorithm_to_myst(body: str) -> str:
     body = re.sub(r"\\label\{[^{}]+\}\s*", "", body, count=1)
     body = re.sub(r"^\s*\\SetKwInOut\{[^{}]+\}\{[^{}]+\}\s*$", "", body, flags=re.MULTILINE)
     body = strip_tex_comments(body)
+    body = re.sub(r"(?m)^[ \t]*\\SetAlgoLined[ \t]*$", "", body)
     lines = [f":::{{prf:algorithm}} {caption}"]
     if label:
         lines.append(f":label: {label}")
