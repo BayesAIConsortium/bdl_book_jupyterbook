@@ -15,6 +15,7 @@ project:
     '\emprisk': '\mathcal{\hat L}\left(#1,#2\right)'
     '\brackets': '\left(#1\right)'
     '\varparams': '\lambda'
+    '\minibatch': '\mathcal{B}'
   bibliography:
     - ../references.bib
   toc:
@@ -107,7 +108,7 @@ project:
     # END GENERATED BOOK TOC
 
 site:
-  template: book-theme
+  template: https://github.com/jupyter-book/myst-theme/releases/download/myst-to-react%401.4.1/book-theme.zip
   options:
     logo_text: Handbook of Bayesian Deep Learning
     folders: true
